@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>월간 데이터 페이스 매니저</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    :root {
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --bg-page: #eef2f6;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --border-color: #e2e8f0;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-bottom: 32px;
+      overflow-x: hidden;
+    }
+
+    /* 상단 3페이지 전환 내비게이션 바 */
+    .st-nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .st-nav-in {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      align-items: center;
+      padding: 10px 14px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .st-nav-a {
+      flex: 1;
+      max-width: 160px;
+      text-align: center;
+      padding: 9px 14px;
+      border-radius: 999px;
+      text-decoration: none;
+      color: #334155;
+      font-weight: 700;
+      font-size: 0.92rem;
+      transition: background-color 0.2s, color 0.2s;
+      cursor: pointer;
+    }
+
+    .st-nav-a:hover {
+      background: #f1f5f9;
+    }
+
+    .st-nav-a.is-on {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    /* 반응형 메인 앱 컨테이너 (모바일 1열 -> 태블릿/PC 2열 확장) */
+    .app-container {
+      width: calc(100% - 24px);
+      max-width: 460px;
+      margin-top: 16px;
+      background: var(--card-bg);
+      border-radius: 24px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* 상단 타이틀 및 원형 동기화 스피너 */
+    .app-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .app-header h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 원형 로딩 스피너 / 완료 체크 표시 */
+    .sync-indicator {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.25s ease, transform 0.25s ease;
+    }
+
+    .sync-indicator.syncing {
+      background: transparent;
+    }
+
+    .sync-indicator.syncing::after {
+      content: "";
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid #cbd5e1;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    .sync-indicator.ok {
+      background: #dcfce7;
+      color: #16a34a;
+      font-size: 0.78rem;
+      font-weight: 900;
+    }
+
+    .sync-indicator.ok::after {
+      content: "✓";
+    }
+
+    .sync-indicator.warn {
+      background: #fef3c7;
+      color: #d97706;
+      font-size: 0.78rem;
+      font-weight: 900;
+    }
+
+    .sync-indicator.warn::after {
+      content: "!";
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .step-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    /* 사용자 안내 토스트 배너 */
+    .toast-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: #dbeafe;
+      color: #1e40af;
+      line-height: 1.4;
+      animation: fadeIn 0.2s ease;
+    }
+    .toast-banner.show { display: block; }
+    .toast-banner.error { background: #fee2e2; color: #b91c1c; }
+
+    /* 페이지 뷰 전환 */
+    .page-view {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      animation: fadeIn 0.2s ease;
+    }
+    .page-view.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 카드 공통 스타일 */
+    .card {
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      padding: 16px;
+    }
+
+    .card.white {
+      background: #ffffff;
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Page 1: 대시보드 스타일 */
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge.safe { background: #dcfce7; color: #15803d; }
+    .badge.warn { background: #fef3c7; color: #b45309; }
+    .badge.danger { background: #fee2e2; color: #b91c1c; }
+
+    .cycle-text {
+      font-size: 0.78rem;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    .remain-big {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .remain-sub {
+      font-size: 0.84rem;
+      color: var(--text-sub);
+      margin-top: 4px;
+      margin-bottom: 14px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: var(--border-color);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease, background-color 0.35s ease;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .kpi-box {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 13px;
+      padding: 12px;
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+
+    .kpi-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .kpi-desc {
+      font-size: 0.71rem;
+      color: var(--text-sub);
+      margin-top: 3px;
+    }
+
+    .advice-box {
+      background: #eff6ff;
+      border-left: 4px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      color: #1e3a8a;
+      line-height: 1.48;
+      font-weight: 600;
+    }
+
+    /* Page 2: 프리셋 및 입력 폼 */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .preset-btn {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 11px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .preset-btn:hover {
+      background: #eff6ff;
+      border-color: var(--accent);
+    }
+
+    .preset-name {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #1e293b;
+      display: block;
+    }
+
+    .preset-mb {
+      font-size: 0.74rem;
+      color: var(--accent);
+      font-weight: 700;
+      margin-top: 2px;
+      display: block;
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .input-group label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      background: #ffffff;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    /* 버튼 스타일 */
+    .btn-primary {
+      width: 100%;
+      padding: 11px;
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 11px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .btn-dark {
+      background: #0f172a;
+    }
+
+    .btn-dark:hover {
+      background: #1e293b;
+    }
+
+    .btn-danger-outline {
+      width: 100%;
+      padding: 10px;
+      background: #ffffff;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all 0.15s;
+    }
+
+    .btn-danger-outline.confirming {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #dc2626;
+    }
+
+    /* 기록 리스트 */
+    .log-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+    }
+
+    .log-cat {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .log-time {
+      font-size: 0.72rem;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .del-btn {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      cursor: pointer;
+      padding: 4px 6px;
+      margin-left: 6px;
+    }
+
+    .del-btn:hover {
+      color: #ef4444;
+    }
+
+    /* Page 3: 차트 스타일 */
+    .chart-row {
+      margin-bottom: 12px;
+    }
+
+    .chart-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.81rem;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .chart-track {
+      width: 100%;
+      height: 10px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .chart-fill {
+      height: 100%;
+      background: #3b82f6;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .chart-fill.top {
+      background: #ef4444;
+    }
+
+    .helper-note {
+      font-size: 0.76rem;
+      color: var(--text-sub);
+      line-height: 1.45;
+      margin-top: 10px;
+    }
+
+    /* 초소형 스마트폰 (360px 이하) 대응 */
+    @media (max-width: 360px) {
+      .kpi-grid,
+      .preset-grid,
+      .input-row {
+        grid-template-columns: 1fr;
+      }
+      .remain-big {
+        font-size: 1.7rem;
+      }
+    }
+
+    /* 태블릿 & 데스크톱 PC (768px 이상) 2열 대시보드 대응 */
+    @media (min-width: 768px) {
+      .app-container {
+        max-width: 920px;
+        padding: 26px 28px;
+        margin-top: 24px;
+      }
+      .app-header h1 {
+        font-size: 1.32rem;
+      }
+      .page-view.active {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+        gap: 18px;
+      }
+      .log-list {
+        max-height: 360px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 상단 3페이지 전환 내비게이션 바 -->
+  <nav class="st-nav" data-studio="nav">
+    <div class="st-nav-in">
+      <a id="nav-home" class="st-nav-a is-on" href="#home" data-page="home">홈</a>
+      <a id="nav-record" class="st-nav-a" href="#record" data-page="record">사용 기록</a>
+      <a id="nav-analysis" class="st-nav-a" href="#analysis" data-page="analysis">분석-설정</a>
+    </div>
+  </nav>
+
+  <!-- 모바일/태블릿/PC 반응형 앱 컨테이너 -->
+  <div class="app-container">
+    <header class="app-header">
+      <h1>📶 데이터 페이스 매니저</h1>
+      <div class="header-status">
+        <span id="syncSpinner" class="sync-indicator syncing" title="데이터 동기화 중"></span>
+        <span id="stepBadge" class="step-badge">1 / 3 홈 진단</span>
+      </div>
+    </header>
+
+    <!-- 사용자 안내 토스트 배너 -->
+    <div id="toastBanner" class="toast-banner" role="status"></div>
+
+    <!-- ==================== PAGE 1: 홈 진단 ==================== -->
+    <main id="page-home" class="page-view active">
+      <section class="card">
+        <div class="status-row">
+          <span id="statusBadge" class="badge safe">안정 페이스</span>
+          <span id="cycleText" class="cycle-text">초기화까지 0일 남음</span>
+        </div>
+        <div id="remainBig" class="remain-big">10.00 GB</div>
+        <div id="remainSub" class="remain-sub">월 기본 10.0 GB 중 0.00 GB 사용</div>
+
+        <div class="progress-track">
+          <div id="progressBar" class="progress-bar" style="background-color: #22c55e;"></div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">오늘 권장 한도</div>
+            <div id="dailyLimitVal" class="kpi-val">- MB</div>
+            <div class="kpi-desc">잔여량 ÷ 남은 일수</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">소진 예상일 (D-Day)</div>
+            <div id="depletionVal" class="kpi-val">기록 대기 중</div>
+            <div id="burnRateDesc" class="kpi-desc">일평균 0 MB 소모</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="col-stack">
+        <section class="card white">
+          <div class="card-title">💡 실시간 페이스 코칭</div>
+          <div id="adviceBox" class="advice-box">
+            상단 [사용 기록] 탭에서 오늘 사용한 데이터를 입력하면 월말까지 버틸 수 있는 적정 페이스를 진단해 드립니다.
+          </div>
+        </section>
+
+        <button type="button" class="btn-primary" onclick="switchPage('record')">+ 데이터 사용량 기록하러 가기</button>
+      </div>
+    </main>
+
+    <!-- ==================== PAGE 2: 사용 기록 ==================== -->
+    <main id="page-record" class="page-view">
+      <div class="col-stack">
+        <section class="card">
+          <div class="card-title">⚡ 자주 쓰는 활동 원터치 기록</div>
+          <div class="preset-grid">
+            <button type="button" class="preset-btn" onclick="quickAdd('영상/스트리밍', 250)">
+              <span class="preset-name">🎬 유튜브 30분</span>
+              <span class="preset-mb">+ 250 MB</span>
+            </button>
+            <button type="button" class="preset-btn" onclick="quickAdd('SNS/웹툰', 180)">
+              <span class="preset-name">📱 인스타·릴스 20분</span>
+              <span class="preset-mb">+ 180 MB</span>
+            </button>
+            <button type="button" class="preset-btn" onclick="quickAdd('모바일 게임', 60)">
+              <span class="preset-name">🎮 모바일 게임 30분</span>
+              <span class="preset-mb">+ 60 MB</span>
+            </button>
+            <button type="button" class="preset-btn" onclick="quickAdd('웹서핑/기타', 30)">
+              <span class="preset-name">🌐 웹서핑·메신저</span>
+              <span class="preset-mb">+ 30 MB</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="card white">
+          <div class="card-title">✍️ 직접 사용량 입력</div>
+          <div class="input-row">
+            <div class="input-group">
+              <label for="catSelect">주 사용 용도</label>
+              <select id="catSelect">
+                <option value="영상/스트리밍">🎬 영상/스트리밍</option>
+                <option value="SNS/웹툰">📱 SNS/웹툰</option>
+                <option value="모바일 게임">🎮 모바일 게임</option>
+                <option value="웹서핑/기타">🌐 웹서핑/기타</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="mbInput">사용량 (MB)</label>
+              <input type="number" id="mbInput" min="1" placeholder="예: 350" />
+            </div>
+          </div>
+          <button type="button" class="btn-primary" onclick="manualAdd()">기록 저장하기</button>
+        </section>
+      </div>
+
+      <section class="card white">
+        <div class="card-title">
+          <span>📋 누적 사용 내역</span>
+          <span id="logCountBadge" style="font-size: 0.78rem; color: var(--accent);">총 0건</span>
+        </div>
+        <ul id="logList" class="log-list"></ul>
+      </section>
+    </main>
+
+    <!-- ==================== PAGE 3: 분석-설정 ==================== -->
+    <main id="page-analysis" class="page-view">
+      <section class="card white">
+        <div class="card-title">📊 용도별 데이터 점유율 분석</div>
+        <div id="culpritBox" class="advice-box" style="margin-bottom: 14px;">
+          사용 내역을 기록하면 데이터를 가장 많이 소모하는 주원인을 분석해 드립니다.
+        </div>
+        <div id="chartContainer"></div>
+      </section>
+
+      <div class="col-stack">
+        <section class="card">
+          <div class="card-title">⚙️ 월 요금제 기준 설정</div>
+          <div class="input-row">
+            <div class="input-group">
+              <label for="planInput">월 기본 제공량 (GB)</label>
+              <input type="number" id="planInput" step="0.5" min="1" />
+            </div>
+            <div class="input-group">
+              <label for="resetDayInput">매월 초기화일 (1~31일)</label>
+              <input type="number" id="resetDayInput" min="1" max="31" />
+            </div>
+          </div>
+          <button type="button" class="btn-primary btn-dark" onclick="saveSettings()">기준 저장 및 재계산</button>
+          <button type="button" id="resetBtn" class="btn-danger-outline" onclick="handleResetClick()">저장된 모든 기록 초기화</button>
+          <p class="helper-note">
+            * 30일인 달이나 2월(28·29일)에는 해당 월의 마지막 날짜로 자동 보정되어 계산됩니다.
+          </p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'mobile_data_pace_3p_v6';
+    const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwInJ8d_0p7_lzYfV1f94CNvl6rF4yHID-wut0PoBS9kQBq_qdo39X4Uo5dCKO4bj1osA/exec';
+    const TAB_LOGS = '데이터기록';
+    const TAB_CONFIG = '요금제설정';
+    const CATEGORIES = ['영상/스트리밍', 'SNS/웹툰', '모바일 게임', '웹서핑/기타'];
+
+    // 앱 전역 상태
+    let appState = {
+      planGB: 10,
+      resetDay: 1,
+      configId: '',
+      tokens: {},
+      logs: []
+    };
+
+    let toastTimer = null;
+    let resetConfirmTimer = null;
+    let isConfirmingReset = false;
+
+    /* 상단 안내 토스트 메시지 표시 */
+    function showToast(message, isError = false) {
+      const banner = document.getElementById('toastBanner');
+      if (!banner) return;
+      banner.textContent = message;
+      banner.classList.toggle('error', Boolean(isError));
+      banner.classList.add('show');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.remove('show');
+      }, 3000);
+    }
+
+    /* 상단 원형 동기화 스피너 상태 변경 (syncing: 회전 원 / ok: 초록 체크 / warn: 주의) */
+    function setSyncState(state, tooltip) {
+      const spinner = document.getElementById('syncSpinner');
+      if (!spinner) return;
+      spinner.className = `sync-indicator ${state}`;
+      if (tooltip) spinner.title = tooltip;
+    }
+
+    /* 상단 내비게이션 탭 클릭 이벤트 연결 */
+    function bindNavigation() {
+      const navLinks = document.querySelectorAll('.st-nav-a');
+      navLinks.forEach((link) => {
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          const targetPage = link.getAttribute('data-page') || 'home';
+          switchPage(targetPage);
+        });
+      });
+    }
+
+    /* 3개 화면(홈 / 사용 기록 / 분석-설정) 전환 */
+    function switchPage(pageName) {
+      const validPages = ['home', 'record', 'analysis'];
+      const page = validPages.includes(pageName) ? pageName : 'home';
+
+      const stepLabels = {
+        home: '1 / 3 홈 진단',
+        record: '2 / 3 사용 기록',
+        analysis: '3 / 3 분석-설정'
+      };
+
+      validPages.forEach((p) => {
+        const viewEl = document.getElementById(`page-${p}`);
+        const navEl = document.getElementById(`nav-${p}`);
+        if (viewEl) viewEl.classList.toggle('active', p === page);
+        if (navEl) navEl.classList.toggle('is-on', p === page);
+      });
+
+      const stepBadge = document.getElementById('stepBadge');
+      if (stepBadge) stepBadge.textContent = stepLabels[page];
+
+      try {
+        history.replaceState(null, '', `#${page}`);
+      } catch (e) {
+        // 샌드박스 iframe 환경 예외 무시
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderAll();
+    }
+
+    /* 초기 진입 페이지 판별 */
+    function detectInitialPage() {
+      const hash = (window.location.hash || '').replace('#', '');
+      if (['home', 'record', 'analysis'].includes(hash)) return hash;
+
+      const path = (window.location.pathname || '').toLowerCase();
+      if (path.endsWith('1.html')) return 'record';
+      if (path.endsWith('2.html')) return 'analysis';
+      return 'home';
+    }
+
+    /* localStorage 캐시에서 초기 데이터 불러오기 */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            appState = {
+              planGB: Number(parsed.planGB) || 10,
+              resetDay: Number(parsed.resetDay) || 1,
+              configId: parsed.configId || '',
+              tokens: parsed.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : {},
+              logs: Array.isArray(parsed.logs) ? parsed.logs : []
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('로컬 캐시 읽기 제한:', e);
+      }
+
+      const planEl = document.getElementById('planInput');
+      const resetEl = document.getElementById('resetDayInput');
+      if (planEl) planEl.value = appState.planGB;
+      if (resetEl) resetEl.value = appState.resetDay;
+    }
+
+    /* localStorage 캐시에 저장하기 */
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('로컬 캐시 저장 제한:', e);
+      }
+    }
+
+    /* 구글 시트 DB에서 최신 기록 및 설정 불러오기 */
+    async function syncFromSheet() {
+      setSyncState('syncing', '시트 데이터 불러오는 중...');
+      try {
+        const logsUrl = `${GAS_WEBAPP_URL}?action=list&tab=${encodeURIComponent(TAB_LOGS)}&desc=true&limit=500&t=${Date.now()}`;
+        const cfgUrl = `${GAS_WEBAPP_URL}?action=list&tab=${encodeURIComponent(TAB_CONFIG)}&desc=true&limit=1&t=${Date.now()}`;
+
+        const [logsRes, cfgRes] = await Promise.all([
+          fetch(logsUrl, { method: 'GET', redirect: 'follow' }),
+          fetch(cfgUrl, { method: 'GET', redirect: 'follow' })
+        ]);
+
+        const logsData = await logsRes.json();
+        const cfgData = await cfgRes.json();
+
+        if (logsData && logsData.ok && cfgData && cfgData.ok) {
+          if (Array.isArray(cfgData.rows) && cfgData.rows.length > 0) {
+            const latestCfg = cfgData.rows[0];
+            appState.configId = String(latestCfg.id || '');
+            appState.planGB = Number(latestCfg.planGB) || appState.planGB;
+            appState.resetDay = Number(latestCfg.resetDay) || appState.resetDay;
+          }
+
+          if (Array.isArray(logsData.rows)) {
+            appState.logs = logsData.rows.map((row) => ({
+              id: String(row.id),
+              category: String(row.category || '웹서핑/기타'),
+              amountMB: Number(row.amountMB) || 0,
+              timeStr: String(row.timeStr || row.createdAt || '')
+            }));
+          }
+
+          const planEl = document.getElementById('planInput');
+          const resetEl = document.getElementById('resetDayInput');
+          if (planEl) planEl.value = appState.planGB;
+          if (resetEl) resetEl.value = appState.resetDay;
+
+          saveState();
+          renderAll();
+          setSyncState('ok', '시트 DB 동기화 완료');
+        } else {
+          setSyncState('warn', '시트 응답 확인 필요');
+        }
+      } catch (err) {
+        console.warn('구글 시트 조회 오류:', err);
+        setSyncState('warn', '오프라인/연결 확인 필요');
+      }
+    }
+
+    /* 백엔드 규격(POST)으로 요청 전송하기 */
+    async function postToBackend(payload) {
+      setSyncState('syncing', '시트에 저장 중...');
+      try {
+        const res = await fetch(GAS_WEBAPP_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          setSyncState('ok', '시트 저장 완료');
+          return data;
+        } else {
+          setSyncState('warn', '시트 저장 오류');
+          return null;
+        }
+      } catch (err) {
+        console.warn('구글 시트 전송 실패:', err);
+        setSyncState('warn', '로컬 임시 저장됨');
+        return null;
+      }
+    }
+
+    /* 원터치 프리셋 기록 추가 */
+    function quickAdd(category, amountMB) {
+      appendLog(category, amountMB);
+      showToast(`${category} ${amountMB}MB가 기록되었습니다.`);
+    }
+
+    /* 직접 입력 기록 추가 */
+    function manualAdd() {
+      const catEl = document.getElementById('catSelect');
+      const mbEl = document.getElementById('mbInput');
+      const category = catEl ? catEl.value : '웹서핑/기타';
+      const amountMB = mbEl ? parseFloat(mbEl.value) : NaN;
+
+      if (isNaN(amountMB) || amountMB <= 0) {
+        showToast('사용량(MB)을 1 이상 입력해 주세요.', true);
+        return;
+      }
+
+      appendLog(category, amountMB);
+      if (mbEl) mbEl.value = '';
+      showToast(`${category} ${amountMB}MB가 저장되었습니다.`);
+    }
+
+    /* 기록 배열에 항목 추가 및 백엔드로 저장 */
+    async function appendLog(category, amountMB) {
+      const now = new Date();
+      const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      const newLog = {
+        id: tempId,
+        category,
+        amountMB,
+        timeStr
+      };
+
+      appState.logs.unshift(newLog);
+      saveState();
+      renderAll();
+
+      const result = await postToBackend({
+        action: 'add',
+        tab: TAB_LOGS,
+        data: {
+          category,
+          amountMB,
+          timeStr
+        }
+      });
+
+      if (result && result.id) {
+        const target = appState.logs.find((item) => item.id === tempId);
+        if (target) target.id = String(result.id);
+        if (result.token) {
+          appState.tokens[String(result.id)] = String(result.token);
+        }
+        saveState();
+        renderAll();
+      }
+    }
+
+    /* 개별 기록 삭제 */
+    async function deleteLog(id) {
+      const strId = String(id);
+      const token = appState.tokens[strId] || '';
+
+      appState.logs = appState.logs.filter((item) => String(item.id) !== strId);
+      delete appState.tokens[strId];
+      saveState();
+      renderAll();
+      showToast('선택한 기록을 삭제했습니다.');
+
+      if (!strId.startsWith('temp_')) {
+        await postToBackend({
+          action: 'delete',
+          tab: TAB_LOGS,
+          id: strId,
+          token
+        });
+      }
+    }
+
+    /* 월 요금제 기준 설정 저장 */
+    async function saveSettings() {
+      const planEl = document.getElementById('planInput');
+      const resetEl = document.getElementById('resetDayInput');
+      const plan = planEl ? parseFloat(planEl.value) : NaN;
+      const resetDay = resetEl ? parseInt(resetEl.value, 10) : NaN;
+
+      if (isNaN(plan) || plan <= 0 || isNaN(resetDay) || resetDay < 1 || resetDay > 31) {
+        showToast('제공량(1GB 이상)과 초기화일(1~31일)을 정확히 입력하세요.', true);
+        return;
+      }
+
+      appState.planGB = plan;
+      appState.resetDay = resetDay;
+      saveState();
+      renderAll();
+      showToast('요금제 기준이 저장되어 재계산되었습니다.');
+
+      const cfgToken = appState.configId ? appState.tokens[appState.configId] : '';
+      if (appState.configId && cfgToken) {
+        const updated = await postToBackend({
+          action: 'update',
+          tab: TAB_CONFIG,
+          id: appState.configId,
+          token: cfgToken,
+          data: { planGB: plan, resetDay }
+        });
+        if (updated && updated.ok) return;
+      }
+
+      const added = await postToBackend({
+        action: 'add',
+        tab: TAB_CONFIG,
+        data: { planGB: plan, resetDay }
+      });
+      if (added && added.id) {
+        appState.configId = String(added.id);
+        if (added.token) appState.tokens[String(added.id)] = String(added.token);
+        saveState();
+      }
+    }
+
+    /* 2단계 확인 전체 초기화 */
+    async function handleResetClick() {
+      const btn = document.getElementById('resetBtn');
+      if (!btn) return;
+
+      if (!isConfirmingReset) {
+        isConfirmingReset = true;
+        btn.classList.add('confirming');
+        btn.textContent = '정말 초기화할까요? (한 번 더 클릭)';
+        showToast('3초 안에 한 번 더 누르면 시트와 앱 기록이 모두 초기화됩니다.', true);
+
+        clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = setTimeout(() => {
+          isConfirmingReset = false;
+          btn.classList.remove('confirming');
+          btn.textContent = '저장된 모든 기록 초기화';
+        }, 3000);
+      } else {
+        clearTimeout(resetConfirmTimer);
+        isConfirmingReset = false;
+        btn.classList.remove('confirming');
+        btn.textContent = '저장된 모든 기록 초기화';
+
+        const logsToDelete = [...appState.logs];
+        const savedTokens = { ...appState.tokens };
+
+        appState = { planGB: 10, resetDay: 1, configId: '', tokens: {}, logs: [] };
+        const planEl = document.getElementById('planInput');
+        const resetEl = document.getElementById('resetDayInput');
+        if (planEl) planEl.value = 10;
+        if (resetEl) resetEl.value = 1;
+        saveState();
+        renderAll();
+        showToast('모든 데이터와 설정이 초기화되었습니다.');
+
+        for (const item of logsToDelete) {
+          const strId = String(item.id);
+          if (!strId.startsWith('temp_') && savedTokens[strId]) {
+            await postToBackend({
+              action: 'delete',
+              tab: TAB_LOGS,
+              id: strId,
+              token: savedTokens[strId]
+            });
+          }
+        }
+        await postToBackend({
+          action: 'add',
+          tab: TAB_CONFIG,
+          data: { planGB: 10, resetDay: 1 }
+        });
+      }
+    }
+
+    /* 월별 말일(28·29·30·31일) 차이를 자동 보정한 날짜 객체 반환 */
+    function getClampedDate(year, month, targetDay) {
+      const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+      const safeDay = Math.min(targetDay, lastDayOfMonth);
+      return new Date(year, month, safeDay);
+    }
+
+    /* 현재 주기 경과 일수 및 다음 초기화일 계산 */
+    function getCycleStats() {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const y = today.getFullYear();
+      const m = today.getMonth();
+
+      const thisMonthReset = getClampedDate(y, m, appState.resetDay);
+      let cycleStart, nextReset;
+
+      if (today >= thisMonthReset) {
+        cycleStart = thisMonthReset;
+        nextReset = getClampedDate(y, m + 1, appState.resetDay);
+      } else {
+        cycleStart = getClampedDate(y, m - 1, appState.resetDay);
+        nextReset = thisMonthReset;
+      }
+
+      const dayMs = 1000 * 60 * 60 * 24;
+      const elapsedDays = Math.max(1, Math.floor((today - cycleStart) / dayMs) + 1);
+      const remainingDays = Math.max(1, Math.ceil((nextReset - today) / dayMs));
+      const nextResetStr = `${nextReset.getMonth() + 1}/${nextReset.getDate()}`;
+
+      return { today, elapsedDays, remainingDays, nextResetStr };
+    }
+
+    /* 전체 3페이지 화면 UI 렌더링 */
+    function renderAll() {
+      const { today, elapsedDays, remainingDays, nextResetStr } = getCycleStats();
+      const totalUsedMB = appState.logs.reduce((sum, item) => sum + (Number(item.amountMB) || 0), 0);
+      const totalUsedGB = totalUsedMB / 1024;
+      const remainGB = Math.max(0, appState.planGB - totalUsedGB);
+      const remainMB = remainGB * 1024;
+      const remainPct = Math.min(100, Math.max(0, (remainGB / appState.planGB) * 100));
+
+      /* 1페이지: 홈 진단 대시보드 */
+      document.getElementById('cycleText').textContent = `다음 초기화 ${nextResetStr} (${remainingDays}일 남음)`;
+      document.getElementById('remainBig').textContent = `${remainGB.toFixed(2)} GB`;
+      document.getElementById('remainSub').textContent = `월 기본 ${appState.planGB.toFixed(1)} GB 중 ${totalUsedGB.toFixed(2)} GB 사용`;
+
+      const bar = document.getElementById('progressBar');
+      bar.style.width = `${remainPct}%`;
+
+      const dailyLimitMB = remainMB / remainingDays;
+      const dailyBurnMB = totalUsedMB / elapsedDays;
+
+      document.getElementById('dailyLimitVal').textContent =
+        dailyLimitMB >= 1024 ? `${(dailyLimitMB / 1024).toFixed(2)} GB` : `${Math.round(dailyLimitMB)} MB`;
+      document.getElementById('burnRateDesc').textContent = `일평균 ${Math.round(dailyBurnMB)} MB 소모`;
+
+      const badge = document.getElementById('statusBadge');
+      const depVal = document.getElementById('depletionVal');
+      const advice = document.getElementById('adviceBox');
+
+      if (remainGB <= 0) {
+        badge.className = 'badge danger';
+        badge.textContent = '데이터 소진';
+        bar.style.backgroundColor = '#ef4444';
+        depVal.textContent = '소진 완료';
+        depVal.style.color = '#b91c1c';
+        advice.textContent = '기본 제공량을 모두 소진했습니다. 와이파이 연결을 우선 사용하고 영상 화질을 낮추세요.';
+      } else if (dailyBurnMB > 0) {
+        const daysLeft = Math.floor(remainMB / dailyBurnMB);
+        if (daysLeft < remainingDays) {
+          const outDate = new Date(today);
+          outDate.setDate(today.getDate() + daysLeft);
+          badge.className = 'badge danger';
+          badge.textContent = '과소비 위험';
+          bar.style.backgroundColor = '#ef4444';
+          depVal.textContent = `${outDate.getMonth() + 1}/${outDate.getDate()} (D-${daysLeft})`;
+          depVal.style.color = '#b91c1c';
+          const reduceMB = Math.max(1, Math.round(dailyBurnMB - dailyLimitMB));
+          advice.textContent = `현재 속도면 초기화일보다 ${remainingDays - daysLeft}일 일찍 데이터가 끊깁니다. 하루 평균 ${reduceMB}MB씩 줄여야 합니다.`;
+        } else if (dailyBurnMB > dailyLimitMB * 0.85) {
+          badge.className = 'badge warn';
+          badge.textContent = '주의 필요';
+          bar.style.backgroundColor = '#f59e0b';
+          depVal.textContent = '월말 아슬아슬';
+          depVal.style.color = '#b45309';
+          advice.textContent = `권장 한도에 근접한 페이스입니다. 오늘 남은 한도(${Math.round(dailyLimitMB)}MB) 이내로 유지하세요.`;
+        } else {
+          badge.className = 'badge safe';
+          badge.textContent = '안정 페이스';
+          bar.style.backgroundColor = '#22c55e';
+          depVal.textContent = '월말까지 여유';
+          depVal.style.color = '#15803d';
+          advice.textContent = `아주 안정적으로 관리 중입니다. 하루 ${Math.round(dailyLimitMB)}MB씩 사용해도 초기화일(${nextResetStr})까지 충분합니다.`;
+        }
+      } else {
+        badge.className = 'badge safe';
+        badge.textContent = '안정 페이스';
+        bar.style.backgroundColor = '#22c55e';
+        depVal.textContent = '기록 대기 중';
+        depVal.style.color = '#0f172a';
+        advice.textContent = '상단 [사용 기록] 탭에서 오늘 사용한 데이터를 입력하면 소진 예상일을 계산해 드립니다.';
+      }
+
+      /* 2페이지: 누적 사용 내역 리스트 */
+      document.getElementById('logCountBadge').textContent = `총 ${appState.logs.length}건`;
+      const logList = document.getElementById('logList');
+      if (appState.logs.length === 0) {
+        logList.innerHTML =
+          '<li style="text-align:center; color:#94a3b8; font-size:0.82rem; padding:18px 0;">아직 기록된 사용 내역이 없습니다.</li>';
+      } else {
+        logList.innerHTML = appState.logs
+          .map(
+            (item) => `
+          <li class="log-item">
+            <div>
+              <div class="log-cat">${item.category}</div>
+              <div class="log-time">${item.timeStr}</div>
+            </div>
+            <div>
+              <strong>${item.amountMB} MB</strong>
+              <button type="button" class="del-btn" onclick="deleteLog('${item.id}')" title="삭제">✕</button>
+            </div>
+          </li>
+        `
+          )
+          .join('');
+      }
+
+      /* 3페이지: 용도별 소비 패턴 차트 렌더링 */
+      const chartContainer = document.getElementById('chartContainer');
+      const culpritBox = document.getElementById('culpritBox');
+
+      if (totalUsedMB === 0) {
+        culpritBox.textContent = '사용 내역을 1건 이상 입력하면 용도별 비율 그래프와 주원인을 분석해 드립니다.';
+        chartContainer.innerHTML = '';
+        return;
+      }
+
+      const totalsByCat = CATEGORIES.map((cat) => {
+        const sum = appState.logs
+          .filter((l) => l.category === cat)
+          .reduce((acc, cur) => acc + (Number(cur.amountMB) || 0), 0);
+        return { cat, sum, pct: Math.round((sum / totalUsedMB) * 100) };
+      }).sort((a, b) => b.sum - a.sum);
+
+      const top = totalsByCat[0];
+      culpritBox.textContent = `🚨 데이터 소모 1위는 [${top.cat}]로, 전체 사용량의 ${top.pct}%(${Math.round(top.sum)}MB)를 차지합니다.`;
+
+      chartContainer.innerHTML = totalsByCat
+        .map(
+          (item, idx) => `
+        <div class="chart-row">
+          <div class="chart-label-row">
+            <span>${item.cat}</span>
+            <span>${Math.round(item.sum)} MB (${item.pct}%)</span>
+          </div>
+          <div class="chart-track">
+            <div class="chart-fill ${idx === 0 && item.sum > 0 ? 'top' : ''}" style="width: ${item.pct}%;"></div>
+          </div>
+        </div>
+      `
+        )
+        .join('');
+    }
+
+    /* 페이지 초기화 실행 */
+    function initApp() {
+      loadState();
+      bindNavigation();
+      switchPage(detectInitialPage());
+      syncFromSheet();
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
