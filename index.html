@@ -66,6 +66,7 @@
       font-size: 0.92rem;
       transition: background-color 0.2s, color 0.2s;
       cursor: pointer;
+      user-select: none;
     }
 
     .st-nav-a:hover {
@@ -333,14 +334,18 @@
       font-weight: 600;
     }
 
-    /* Page 2: 프리셋 및 입력 폼 */
+    /* Page 2: 프리셋 및 입력 폼 (2줄 초과 시 내부 스크롤) */
     .preset-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
+      max-height: 126px;
+      overflow-y: auto;
+      padding-right: 2px;
     }
 
     .preset-btn {
+      position: relative;
       background: #ffffff;
       border: 1px solid #cbd5e1;
       border-radius: 12px;
@@ -353,6 +358,29 @@
     .preset-btn:hover {
       background: #eff6ff;
       border-color: var(--accent);
+    }
+
+    .preset-btn.editing {
+      border-style: dashed;
+      border-color: #94a3b8;
+      background: #f8fafc;
+      padding-right: 28px;
+    }
+
+    .preset-del-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fee2e2;
+      color: #dc2626;
+      font-size: 0.7rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .preset-name {
@@ -368,6 +396,78 @@
       font-weight: 700;
       margin-top: 2px;
       display: block;
+    }
+
+    .btn-ghost-sm {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-ghost-sm:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    .btn-ghost-sm.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .preset-editor {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .preset-editor-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .preset-reset-link {
+      background: none;
+      border: none;
+      color: var(--text-sub);
+      font-size: 0.73rem;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .preset-reset-link:hover {
+      color: var(--accent);
+    }
+
+    .btn-add-preset {
+      width: 100%;
+      padding: 9px 10px;
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      align-self: end;
+      height: 38px;
+    }
+
+    .btn-add-preset:hover {
+      background: #1e293b;
     }
 
     .input-row {
@@ -573,9 +673,9 @@
   <!-- 상단 3페이지 전환 내비게이션 바 -->
   <nav class="st-nav" data-studio="nav">
     <div class="st-nav-in">
-      <a id="nav-home" class="st-nav-a is-on" href="#home" data-page="home">홈</a>
-      <a id="nav-record" class="st-nav-a" href="#record" data-page="record">사용 기록</a>
-      <a id="nav-analysis" class="st-nav-a" href="#analysis" data-page="analysis">분석-설정</a>
+      <a id="nav-home" class="st-nav-a is-on" href="#home" data-page="home" onclick="switchPage('home'); return false;">홈</a>
+      <a id="nav-record" class="st-nav-a" href="#record" data-page="record" onclick="switchPage('record'); return false;">사용 기록</a>
+      <a id="nav-analysis" class="st-nav-a" href="#analysis" data-page="analysis" onclick="switchPage('analysis'); return false;">분석-설정</a>
     </div>
   </nav>
 
@@ -636,24 +736,40 @@
     <main id="page-record" class="page-view">
       <div class="col-stack">
         <section class="card">
-          <div class="card-title">⚡ 자주 쓰는 활동 원터치 기록</div>
-          <div class="preset-grid">
-            <button type="button" class="preset-btn" onclick="quickAdd('영상/스트리밍', 250)">
-              <span class="preset-name">🎬 유튜브 30분</span>
-              <span class="preset-mb">+ 250 MB</span>
-            </button>
-            <button type="button" class="preset-btn" onclick="quickAdd('SNS/웹툰', 180)">
-              <span class="preset-name">📱 인스타·릴스 20분</span>
-              <span class="preset-mb">+ 180 MB</span>
-            </button>
-            <button type="button" class="preset-btn" onclick="quickAdd('모바일 게임', 60)">
-              <span class="preset-name">🎮 모바일 게임 30분</span>
-              <span class="preset-mb">+ 60 MB</span>
-            </button>
-            <button type="button" class="preset-btn" onclick="quickAdd('웹서핑/기타', 30)">
-              <span class="preset-name">🌐 웹서핑·메신저</span>
-              <span class="preset-mb">+ 30 MB</span>
-            </button>
+          <div class="card-title">
+            <span>⚡ 자주 쓰는 활동 원터치 기록</span>
+            <button type="button" id="togglePresetEditBtn" class="btn-ghost-sm" onclick="togglePresetEdit()">✏️ 편집</button>
+          </div>
+          <div id="presetGrid" class="preset-grid"></div>
+
+          <!-- 원터치 버튼 커스터마이징 추가 폼 (편집 모드일 때 표시) -->
+          <div id="presetEditor" class="preset-editor" style="display: none;">
+            <div class="preset-editor-title">
+              <span id="presetCountLabel">➕ 나만의 원터치 버튼 만들기 (4/15)</span>
+              <button type="button" class="preset-reset-link" onclick="resetDefaultPresets()">기본값 복원</button>
+            </div>
+            <div class="input-row" style="margin-bottom: 0;">
+              <div class="input-group">
+                <label for="newPresetName">버튼 이름</label>
+                <input type="text" id="newPresetName" maxlength="16" placeholder="예: 인강 1시간" onkeydown="if(event.key==='Enter') addCustomPreset()" />
+              </div>
+              <div class="input-group">
+                <label for="newPresetCat">분류 용도</label>
+                <select id="newPresetCat">
+                  <option value="영상/스트리밍">🎬 영상/스트리밍</option>
+                  <option value="SNS/웹툰">📱 SNS/웹툰</option>
+                  <option value="모바일 게임">🎮 모바일 게임</option>
+                  <option value="웹서핑/기타">🌐 웹서핑/기타</option>
+                </select>
+              </div>
+            </div>
+            <div class="input-row" style="margin-bottom: 0;">
+              <div class="input-group">
+                <label for="newPresetMb">고정 용량 (MB)</label>
+                <input type="number" id="newPresetMb" min="1" step="0.1" placeholder="예: 400" onkeydown="if(event.key==='Enter') addCustomPreset()" />
+              </div>
+              <button type="button" class="btn-add-preset" onclick="addCustomPreset()">+ 버튼 추가</button>
+            </div>
           </div>
         </section>
 
@@ -671,7 +787,7 @@
             </div>
             <div class="input-group">
               <label for="mbInput">사용량 (MB)</label>
-              <input type="number" id="mbInput" min="1" placeholder="예: 350" />
+              <input type="number" id="mbInput" min="1" step="0.1" placeholder="예: 350" onkeydown="if(event.key==='Enter') manualAdd()" />
             </div>
           </div>
           <button type="button" class="btn-primary" onclick="manualAdd()">기록 저장하기</button>
@@ -721,102 +837,61 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'mobile_data_pace_3p_v6';
+    const STORAGE_KEY = 'mobile_data_pace_3p_v9';
     const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwInJ8d_0p7_lzYfV1f94CNvl6rF4yHID-wut0PoBS9kQBq_qdo39X4Uo5dCKO4bj1osA/exec';
     const TAB_LOGS = '데이터기록';
     const TAB_CONFIG = '요금제설정';
     const CATEGORIES = ['영상/스트리밍', 'SNS/웹툰', '모바일 게임', '웹서핑/기타'];
+    const DEFAULT_PRESETS = [
+      { id: 'p1', label: '🎬 유튜브 30분', category: '영상/스트리밍', amountMB: 250 },
+      { id: 'p2', label: '📱 인스타·릴스 20분', category: 'SNS/웹툰', amountMB: 180 },
+      { id: 'p3', label: '🎮 모바일 게임 30분', category: '모바일 게임', amountMB: 60 },
+      { id: 'p4', label: '🌐 웹서핑·메신저', category: '웹서핑/기타', amountMB: 30 }
+    ];
 
-    // 앱 전역 상태
     let appState = {
       planGB: 10,
       resetDay: 1,
+      resetAt: 0,
       configId: '',
       tokens: {},
+      presets: DEFAULT_PRESETS.map((p) => ({ ...p })),
       logs: []
     };
 
+    const deletedTempIds = new Set();
+    let pendingWrites = 0;
+    let isPresetEditMode = false;
     let toastTimer = null;
     let resetConfirmTimer = null;
-    let isConfirmingReset = false;
 
-    /* 상단 안내 토스트 메시지 표시 */
+    /* 상단 토스트 안내 배너 */
     function showToast(message, isError = false) {
       const banner = document.getElementById('toastBanner');
       if (!banner) return;
       banner.textContent = message;
-      banner.classList.toggle('error', Boolean(isError));
-      banner.classList.add('show');
-
-      clearTimeout(toastTimer);
+      banner.className = isError ? 'toast-banner show error' : 'toast-banner show';
+      if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         banner.classList.remove('show');
-      }, 3000);
+      }, 2800);
     }
 
-    /* 상단 원형 동기화 스피너 상태 변경 (syncing: 회전 원 / ok: 초록 체크 / warn: 주의) */
-    function setSyncState(state, tooltip) {
+    /* 상단 원형 동기화 스피너 상태 변경 */
+    function setSyncState(mode) {
       const spinner = document.getElementById('syncSpinner');
       if (!spinner) return;
-      spinner.className = `sync-indicator ${state}`;
-      if (tooltip) spinner.title = tooltip;
-    }
-
-    /* 상단 내비게이션 탭 클릭 이벤트 연결 */
-    function bindNavigation() {
-      const navLinks = document.querySelectorAll('.st-nav-a');
-      navLinks.forEach((link) => {
-        link.addEventListener('click', (e) => {
-          e.preventDefault();
-          const targetPage = link.getAttribute('data-page') || 'home';
-          switchPage(targetPage);
-        });
-      });
-    }
-
-    /* 3개 화면(홈 / 사용 기록 / 분석-설정) 전환 */
-    function switchPage(pageName) {
-      const validPages = ['home', 'record', 'analysis'];
-      const page = validPages.includes(pageName) ? pageName : 'home';
-
-      const stepLabels = {
-        home: '1 / 3 홈 진단',
-        record: '2 / 3 사용 기록',
-        analysis: '3 / 3 분석-설정'
-      };
-
-      validPages.forEach((p) => {
-        const viewEl = document.getElementById(`page-${p}`);
-        const navEl = document.getElementById(`nav-${p}`);
-        if (viewEl) viewEl.classList.toggle('active', p === page);
-        if (navEl) navEl.classList.toggle('is-on', p === page);
-      });
-
-      const stepBadge = document.getElementById('stepBadge');
-      if (stepBadge) stepBadge.textContent = stepLabels[page];
-
-      try {
-        history.replaceState(null, '', `#${page}`);
-      } catch (e) {
-        // 샌드박스 iframe 환경 예외 무시
+      spinner.className = 'sync-indicator ' + mode;
+      if (mode === 'syncing') {
+        spinner.title = '구글 시트 동기화 중...';
+      } else if (mode === 'ok') {
+        spinner.title = '구글 시트 동기화 완료';
+      } else {
+        spinner.title = '오프라인 로컬 캐시 모드';
       }
-
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      renderAll();
     }
 
-    /* 초기 진입 페이지 판별 */
-    function detectInitialPage() {
-      const hash = (window.location.hash || '').replace('#', '');
-      if (['home', 'record', 'analysis'].includes(hash)) return hash;
-
-      const path = (window.location.pathname || '').toLowerCase();
-      if (path.endsWith('1.html')) return 'record';
-      if (path.endsWith('2.html')) return 'analysis';
-      return 'home';
-    }
-
-    /* localStorage 캐시에서 초기 데이터 불러오기 */
+    /* localStorage 캐시 불러오기 */
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -826,8 +901,12 @@
             appState = {
               planGB: Number(parsed.planGB) || 10,
               resetDay: Number(parsed.resetDay) || 1,
+              resetAt: Number(parsed.resetAt) || 0,
               configId: parsed.configId || '',
               tokens: parsed.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : {},
+              presets: Array.isArray(parsed.presets)
+                ? parsed.presets
+                : DEFAULT_PRESETS.map((p) => ({ ...p })),
               logs: Array.isArray(parsed.logs) ? parsed.logs : []
             };
           }
@@ -842,45 +921,121 @@
       if (resetEl) resetEl.value = appState.resetDay;
     }
 
-    /* localStorage 캐시에 저장하기 */
+    /* localStorage 캐시 저장 */
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {
-        console.warn('로컬 캐시 저장 제한:', e);
+        console.warn('로컬 캐시 쓰기 제한:', e);
       }
     }
 
-    /* 구글 시트 DB에서 최신 기록 및 설정 불러오기 */
-    async function syncFromSheet() {
-      setSyncState('syncing', '시트 데이터 불러오는 중...');
-      try {
-        const logsUrl = `${GAS_WEBAPP_URL}?action=list&tab=${encodeURIComponent(TAB_LOGS)}&desc=true&limit=500&t=${Date.now()}`;
-        const cfgUrl = `${GAS_WEBAPP_URL}?action=list&tab=${encodeURIComponent(TAB_CONFIG)}&desc=true&limit=1&t=${Date.now()}`;
+    /* 구글 Apps Script 웹 앱 POST 통신 */
+    async function postToSheet(payload) {
+      const res = await fetch(GAS_WEBAPP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
 
+    /* 요금제 설정 및 커스텀 원터치 버튼을 구글 시트에 저장/갱신 */
+    async function syncConfigToSheet() {
+      const configData = {
+        planGB: appState.planGB,
+        resetDay: appState.resetDay,
+        resetAt: appState.resetAt || 0,
+        presetsJson: JSON.stringify(appState.presets)
+      };
+
+      const existingToken = appState.configId ? appState.tokens[appState.configId] : '';
+      if (appState.configId && existingToken) {
+        const updRes = await postToSheet({
+          action: 'update',
+          tab: TAB_CONFIG,
+          id: appState.configId,
+          token: existingToken,
+          data: configData
+        });
+        if (updRes && updRes.ok) return;
+      }
+
+      const addRes = await postToSheet({
+        action: 'add',
+        tab: TAB_CONFIG,
+        data: configData
+      });
+      if (addRes && addRes.ok && addRes.id) {
+        appState.configId = String(addRes.id);
+        if (addRes.token) {
+          appState.tokens[appState.configId] = addRes.token;
+        }
+        saveState();
+      }
+    }
+
+    /* 구글 시트 KST 시간 문자열(yyyy-MM-dd HH:mm:ss)을 밀리초로 변환 */
+    function parseKstTimestamp(createdAtStr) {
+      if (!createdAtStr) return 0;
+      const normalized = String(createdAtStr).trim().replace(' ', 'T');
+      const ms = Date.parse(normalized + '+09:00');
+      return Number.isFinite(ms) ? ms : 0;
+    }
+
+    /* 구글 스프레드시트에서 최신 기록 및 설정 불러오기 */
+    async function syncFromSheet() {
+      setSyncState('syncing');
+      try {
         const [logsRes, cfgRes] = await Promise.all([
-          fetch(logsUrl, { method: 'GET', redirect: 'follow' }),
-          fetch(cfgUrl, { method: 'GET', redirect: 'follow' })
+          fetch(`${GAS_WEBAPP_URL}?action=list&tab=${encodeURIComponent(TAB_LOGS)}&desc=true&limit=500`),
+          fetch(`${GAS_WEBAPP_URL}?action=list&tab=${encodeURIComponent(TAB_CONFIG)}&desc=true&limit=10`)
         ]);
+
+        if (!logsRes.ok || !cfgRes.ok) throw new Error('시트 조회 응답 오류');
 
         const logsData = await logsRes.json();
         const cfgData = await cfgRes.json();
 
         if (logsData && logsData.ok && cfgData && cfgData.ok) {
+          if (pendingWrites > 0) return;
+
           if (Array.isArray(cfgData.rows) && cfgData.rows.length > 0) {
             const latestCfg = cfgData.rows[0];
             appState.configId = String(latestCfg.id || '');
             appState.planGB = Number(latestCfg.planGB) || appState.planGB;
             appState.resetDay = Number(latestCfg.resetDay) || appState.resetDay;
+            if (latestCfg.resetAt !== undefined && latestCfg.resetAt !== '') {
+              appState.resetAt = Math.max(appState.resetAt || 0, Number(latestCfg.resetAt) || 0);
+            }
+            if (latestCfg.presetsJson !== undefined && latestCfg.presetsJson !== '') {
+              try {
+                const parsedPresets = JSON.parse(latestCfg.presetsJson);
+                if (Array.isArray(parsedPresets)) {
+                  appState.presets = parsedPresets;
+                }
+              } catch (e) {
+                console.warn('프리셋 JSON 파싱 무시:', e);
+              }
+            }
           }
 
           if (Array.isArray(logsData.rows)) {
-            appState.logs = logsData.rows.map((row) => ({
-              id: String(row.id),
-              category: String(row.category || '웹서핑/기타'),
-              amountMB: Number(row.amountMB) || 0,
-              timeStr: String(row.timeStr || row.createdAt || '')
-            }));
+            const cutoff = Number(appState.resetAt) || 0;
+            appState.logs = logsData.rows
+              .filter((row) => {
+                if (!cutoff) return true;
+                const rowMs = parseKstTimestamp(row.createdAt);
+                return !rowMs || rowMs > cutoff;
+              })
+              .map((row) => ({
+                id: String(row.id),
+                category: String(row.category || '웹서핑/기타'),
+                note: String(row.note || ''),
+                amountMB: Number(row.amountMB) || 0,
+                timeStr: String(row.timeStr || row.createdAt || '')
+              }));
           }
 
           const planEl = document.getElementById('planInput');
@@ -890,134 +1045,338 @@
 
           saveState();
           renderAll();
-          setSyncState('ok', '시트 DB 동기화 완료');
+          setSyncState('ok');
         } else {
-          setSyncState('warn', '시트 응답 확인 필요');
+          throw new Error((logsData && logsData.error) || (cfgData && cfgData.error) || '조회 실패');
         }
       } catch (err) {
-        console.warn('구글 시트 조회 오류:', err);
-        setSyncState('warn', '오프라인/연결 확인 필요');
+        console.warn('시트 동기화 실패:', err);
+        setSyncState('warn');
       }
     }
 
-    /* 백엔드 규격(POST)으로 요청 전송하기 */
-    async function postToBackend(payload) {
-      setSyncState('syncing', '시트에 저장 중...');
-      try {
-        const res = await fetch(GAS_WEBAPP_URL, {
-          method: 'POST',
-          redirect: 'follow',
-          headers: {
-            'Content-Type': 'text/plain;charset=utf-8'
-          },
-          body: JSON.stringify(payload)
+    /* 3페이지 화면 전환 함수 */
+    function switchPage(pageName) {
+      const validPages = ['home', 'record', 'analysis'];
+      const target = validPages.includes(pageName) ? pageName : 'home';
+      const stepLabels = {
+        home: '1 / 3 홈 진단',
+        record: '2 / 3 사용 기록',
+        analysis: '3 / 3 분석-설정'
+      };
+
+      validPages.forEach((p) => {
+        const viewEl = document.getElementById('page-' + p);
+        const navEl = document.getElementById('nav-' + p);
+        if (viewEl) viewEl.classList.toggle('active', p === target);
+        if (navEl) navEl.classList.toggle('is-on', p === target);
+      });
+
+      const badgeEl = document.getElementById('stepBadge');
+      if (badgeEl) badgeEl.textContent = stepLabels[target];
+
+      if (window.location.hash !== '#' + target && history && history.replaceState) {
+        try {
+          history.replaceState(null, '', '#' + target);
+        } catch (e) {}
+      }
+      window.scrollTo(0, 0);
+      renderAll();
+    }
+
+    /* 상단 내비게이션 이벤트 연결 */
+    function bindNavigation() {
+      document.querySelectorAll('.st-nav-a').forEach((link) => {
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          const page = link.getAttribute('data-page') || 'home';
+          switchPage(page);
         });
-        const data = await res.json();
-        if (data && data.ok) {
-          setSyncState('ok', '시트 저장 완료');
-          return data;
-        } else {
-          setSyncState('warn', '시트 저장 오류');
-          return null;
+      });
+
+      window.addEventListener('hashchange', () => {
+        const hashPage = window.location.hash.replace('#', '');
+        if (['home', 'record', 'analysis'].includes(hashPage)) {
+          switchPage(hashPage);
         }
-      } catch (err) {
-        console.warn('구글 시트 전송 실패:', err);
-        setSyncState('warn', '로컬 임시 저장됨');
-        return null;
+      });
+    }
+
+    /* 초기 진입 페이지 감지 (해시 또는 파일명 대응) */
+    function detectInitialPage() {
+      const hashPage = window.location.hash.replace('#', '');
+      if (['home', 'record', 'analysis'].includes(hashPage)) {
+        return hashPage;
+      }
+      const path = window.location.pathname || '';
+      if (path.endsWith('1.html')) return 'record';
+      if (path.endsWith('2.html')) return 'analysis';
+      return 'home';
+    }
+
+    /* 원터치 프리셋 버튼 렌더링 */
+    function renderPresets() {
+      const grid = document.getElementById('presetGrid');
+      const countLabel = document.getElementById('presetCountLabel');
+      if (!grid) return;
+
+      if (countLabel) {
+        countLabel.textContent = `➕ 나만의 원터치 버튼 만들기 (${appState.presets.length}/15)`;
+      }
+
+      if (appState.presets.length === 0) {
+        grid.innerHTML =
+          '<div style="grid-column:1/-1; text-align:center; font-size:0.8rem; color:#94a3b8; padding:16px 0;">등록된 원터치 버튼이 없습니다. [편집]에서 추가해 보세요.</div>';
+        return;
+      }
+
+      grid.innerHTML = appState.presets
+        .map((p) => {
+          const safeLabel = String(p.label).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          if (isPresetEditMode) {
+            return `
+              <button type="button" class="preset-btn editing" onclick="deleteCustomPreset('${p.id}')" title="클릭하여 삭제">
+                <span class="preset-del-badge">✕</span>
+                <span class="preset-name">${safeLabel}</span>
+                <span class="preset-mb">${p.category} · ${p.amountMB}MB</span>
+              </button>
+            `;
+          }
+          return `
+            <button type="button" class="preset-btn" onclick="quickAdd('${p.id}')">
+              <span class="preset-name">${safeLabel}</span>
+              <span class="preset-mb">+ ${p.amountMB} MB</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    /* 원터치 편집 모드 토글 */
+    function togglePresetEdit() {
+      isPresetEditMode = !isPresetEditMode;
+      const btn = document.getElementById('togglePresetEditBtn');
+      const editor = document.getElementById('presetEditor');
+      if (btn) {
+        btn.classList.toggle('active', isPresetEditMode);
+        btn.textContent = isPresetEditMode ? '✓ 완료' : '✏️ 편집';
+      }
+      if (editor) {
+        editor.style.display = isPresetEditMode ? 'flex' : 'none';
+      }
+      renderPresets();
+    }
+
+    /* 나만의 원터치 버튼 추가 (최대 15개) */
+    async function addCustomPreset() {
+      if (appState.presets.length >= 15) {
+        showToast('원터치 버튼은 최대 15개까지 등록할 수 있습니다.', true);
+        return;
+      }
+      const nameInput = document.getElementById('newPresetName');
+      const catInput = document.getElementById('newPresetCat');
+      const mbInput = document.getElementById('newPresetMb');
+
+      const label = (nameInput.value || '').trim();
+      const category = catInput.value;
+      const amountMB = parseFloat(mbInput.value);
+
+      if (!label) {
+        showToast('버튼 이름을 입력해 주세요. (예: 인강 1시간)', true);
+        return;
+      }
+      if (isNaN(amountMB) || amountMB <= 0) {
+        showToast('고정 용량(MB)을 1 이상 입력해 주세요.', true);
+        return;
+      }
+
+      appState.presets.push({
+        id: 'cp_' + Date.now(),
+        label,
+        category,
+        amountMB: Math.round(amountMB * 10) / 10
+      });
+
+      nameInput.value = '';
+      mbInput.value = '';
+      saveState();
+      renderPresets();
+
+      const grid = document.getElementById('presetGrid');
+      if (grid) grid.scrollTop = grid.scrollHeight;
+
+      showToast(`'${label}' 원터치 버튼이 추가되었습니다.`);
+      pendingWrites++;
+      setSyncState('syncing');
+      try {
+        await syncConfigToSheet();
+        setSyncState('ok');
+      } catch (e) {
+        setSyncState('warn');
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1);
       }
     }
 
-    /* 원터치 프리셋 기록 추가 */
-    function quickAdd(category, amountMB) {
-      appendLog(category, amountMB);
-      showToast(`${category} ${amountMB}MB가 기록되었습니다.`);
+    /* 커스텀 원터치 버튼 삭제 */
+    async function deleteCustomPreset(presetId) {
+      const target = appState.presets.find((p) => p.id === presetId);
+      appState.presets = appState.presets.filter((p) => p.id !== presetId);
+      saveState();
+      renderPresets();
+      if (target) {
+        showToast(`'${target.label}' 버튼이 삭제되었습니다.`);
+      }
+      pendingWrites++;
+      setSyncState('syncing');
+      try {
+        await syncConfigToSheet();
+        setSyncState('ok');
+      } catch (e) {
+        setSyncState('warn');
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1);
+      }
+    }
+
+    /* 원터치 버튼 기본값 복원 */
+    async function resetDefaultPresets() {
+      appState.presets = DEFAULT_PRESETS.map((p) => ({ ...p }));
+      saveState();
+      renderPresets();
+      showToast('원터치 버튼이 기본값으로 복원되었습니다.');
+      pendingWrites++;
+      setSyncState('syncing');
+      try {
+        await syncConfigToSheet();
+        setSyncState('ok');
+      } catch (e) {
+        setSyncState('warn');
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1);
+      }
+    }
+
+    /* 원터치 기록 추가 */
+    function quickAdd(presetId) {
+      const preset = appState.presets.find((p) => p.id === presetId);
+      if (!preset) return;
+      appendLog(preset.category, preset.amountMB, preset.label);
     }
 
     /* 직접 입력 기록 추가 */
     function manualAdd() {
-      const catEl = document.getElementById('catSelect');
+      const category = document.getElementById('catSelect').value;
       const mbEl = document.getElementById('mbInput');
-      const category = catEl ? catEl.value : '웹서핑/기타';
-      const amountMB = mbEl ? parseFloat(mbEl.value) : NaN;
+      const amountMB = parseFloat(mbEl.value);
 
       if (isNaN(amountMB) || amountMB <= 0) {
         showToast('사용량(MB)을 1 이상 입력해 주세요.', true);
         return;
       }
-
-      appendLog(category, amountMB);
-      if (mbEl) mbEl.value = '';
-      showToast(`${category} ${amountMB}MB가 저장되었습니다.`);
+      appendLog(category, Math.round(amountMB * 10) / 10, '');
+      mbEl.value = '';
     }
 
-    /* 기록 배열에 항목 추가 및 백엔드로 저장 */
-    async function appendLog(category, amountMB) {
+    /* 기록 추가 + 구글 시트 DB 저장 */
+    async function appendLog(category, amountMB, note) {
       const now = new Date();
       const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const tempId = 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
 
-      const newLog = {
+      appState.logs.unshift({
         id: tempId,
         category,
+        note: note || '',
         amountMB,
         timeStr
-      };
-
-      appState.logs.unshift(newLog);
-      saveState();
-      renderAll();
-
-      const result = await postToBackend({
-        action: 'add',
-        tab: TAB_LOGS,
-        data: {
-          category,
-          amountMB,
-          timeStr
-        }
       });
 
-      if (result && result.id) {
-        const target = appState.logs.find((item) => item.id === tempId);
-        if (target) target.id = String(result.id);
-        if (result.token) {
-          appState.tokens[String(result.id)] = String(result.token);
+      saveState();
+      renderAll();
+      showToast(`${note ? note : category} (+${amountMB}MB) 기록 완료`);
+
+      pendingWrites++;
+      setSyncState('syncing');
+      try {
+        const res = await postToSheet({
+          action: 'add',
+          tab: TAB_LOGS,
+          data: { category, note: note || '', amountMB, timeStr }
+        });
+
+        if (res && res.ok && res.id) {
+          const realId = String(res.id);
+          if (deletedTempIds.has(tempId)) {
+            deletedTempIds.delete(tempId);
+            if (res.token) {
+              await postToSheet({
+                action: 'delete',
+                tab: TAB_LOGS,
+                id: realId,
+                token: res.token
+              });
+            }
+          } else {
+            const target = appState.logs.find((item) => item.id === tempId);
+            if (target) target.id = realId;
+            if (res.token) appState.tokens[realId] = res.token;
+            saveState();
+            renderAll();
+          }
+          setSyncState('ok');
+        } else {
+          throw new Error((res && res.error) || '시트 저장 실패');
         }
-        saveState();
-        renderAll();
+      } catch (err) {
+        console.warn('시트 기록 추가 오류:', err);
+        setSyncState('warn');
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1);
       }
     }
 
-    /* 개별 기록 삭제 */
+    /* 개별 기록 삭제 + 구글 시트 반영 */
     async function deleteLog(id) {
-      const strId = String(id);
-      const token = appState.tokens[strId] || '';
+      const targetId = String(id);
+      if (targetId.startsWith('tmp_')) {
+        deletedTempIds.add(targetId);
+      }
 
-      appState.logs = appState.logs.filter((item) => String(item.id) !== strId);
-      delete appState.tokens[strId];
+      const token = appState.tokens[targetId];
+      appState.logs = appState.logs.filter((item) => String(item.id) !== targetId);
+      delete appState.tokens[targetId];
       saveState();
       renderAll();
       showToast('선택한 기록을 삭제했습니다.');
 
-      if (!strId.startsWith('temp_')) {
-        await postToBackend({
-          action: 'delete',
-          tab: TAB_LOGS,
-          id: strId,
-          token
-        });
+      if (!targetId.startsWith('tmp_') && token) {
+        pendingWrites++;
+        setSyncState('syncing');
+        try {
+          const res = await postToSheet({
+            action: 'delete',
+            tab: TAB_LOGS,
+            id: targetId,
+            token
+          });
+          setSyncState(res && res.ok ? 'ok' : 'warn');
+        } catch (err) {
+          console.warn('시트 기록 삭제 오류:', err);
+          setSyncState('warn');
+        } finally {
+          pendingWrites = Math.max(0, pendingWrites - 1);
+        }
       }
     }
 
-    /* 월 요금제 기준 설정 저장 */
+    /* 월 요금제 기준 저장 */
     async function saveSettings() {
-      const planEl = document.getElementById('planInput');
-      const resetEl = document.getElementById('resetDayInput');
-      const plan = planEl ? parseFloat(planEl.value) : NaN;
-      const resetDay = resetEl ? parseInt(resetEl.value, 10) : NaN;
+      const plan = parseFloat(document.getElementById('planInput').value);
+      const resetDay = parseInt(document.getElementById('resetDayInput').value, 10);
 
       if (isNaN(plan) || plan <= 0 || isNaN(resetDay) || resetDay < 1 || resetDay > 31) {
-        showToast('제공량(1GB 이상)과 초기화일(1~31일)을 정확히 입력하세요.', true);
+        showToast('올바른 제공량(1GB 이상)과 초기화일(1~31일)을 입력해 주세요.', true);
         return;
       }
 
@@ -1025,253 +1384,274 @@
       appState.resetDay = resetDay;
       saveState();
       renderAll();
-      showToast('요금제 기준이 저장되어 재계산되었습니다.');
+      showToast(`월 ${plan}GB / 매월 ${resetDay}일 기준으로 저장되었습니다.`);
 
-      const cfgToken = appState.configId ? appState.tokens[appState.configId] : '';
-      if (appState.configId && cfgToken) {
-        const updated = await postToBackend({
-          action: 'update',
-          tab: TAB_CONFIG,
-          id: appState.configId,
-          token: cfgToken,
-          data: { planGB: plan, resetDay }
-        });
-        if (updated && updated.ok) return;
-      }
-
-      const added = await postToBackend({
-        action: 'add',
-        tab: TAB_CONFIG,
-        data: { planGB: plan, resetDay }
-      });
-      if (added && added.id) {
-        appState.configId = String(added.id);
-        if (added.token) appState.tokens[String(added.id)] = String(added.token);
-        saveState();
+      pendingWrites++;
+      setSyncState('syncing');
+      try {
+        await syncConfigToSheet();
+        setSyncState('ok');
+      } catch (err) {
+        console.warn('설정 동기화 오류:', err);
+        setSyncState('warn');
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1);
       }
     }
 
-    /* 2단계 확인 전체 초기화 */
-    async function handleResetClick() {
+    /* 2단계 초기화 확인 버튼 */
+    function handleResetClick() {
       const btn = document.getElementById('resetBtn');
       if (!btn) return;
 
-      if (!isConfirmingReset) {
-        isConfirmingReset = true;
+      if (!btn.classList.contains('confirming')) {
         btn.classList.add('confirming');
-        btn.textContent = '정말 초기화할까요? (한 번 더 클릭)';
-        showToast('3초 안에 한 번 더 누르면 시트와 앱 기록이 모두 초기화됩니다.', true);
-
-        clearTimeout(resetConfirmTimer);
+        btn.textContent = '정말 초기화할까요? 한 번 더 누르면 삭제됩니다';
+        if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
         resetConfirmTimer = setTimeout(() => {
-          isConfirmingReset = false;
           btn.classList.remove('confirming');
           btn.textContent = '저장된 모든 기록 초기화';
-        }, 3000);
-      } else {
-        clearTimeout(resetConfirmTimer);
-        isConfirmingReset = false;
-        btn.classList.remove('confirming');
-        btn.textContent = '저장된 모든 기록 초기화';
+        }, 3500);
+        return;
+      }
 
-        const logsToDelete = [...appState.logs];
-        const savedTokens = { ...appState.tokens };
+      btn.classList.remove('confirming');
+      btn.textContent = '저장된 모든 기록 초기화';
+      if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+      resetAll();
+    }
 
-        appState = { planGB: 10, resetDay: 1, configId: '', tokens: {}, logs: [] };
-        const planEl = document.getElementById('planInput');
-        const resetEl = document.getElementById('resetDayInput');
-        if (planEl) planEl.value = 10;
-        if (resetEl) resetEl.value = 1;
-        saveState();
-        renderAll();
-        showToast('모든 데이터와 설정이 초기화되었습니다.');
+    /* 전체 기록 초기화 + 시트 반영 */
+    async function resetAll() {
+      const logsSnapshot = [...appState.logs];
+      const tokensSnapshot = { ...appState.tokens };
+      const prevConfigId = appState.configId;
+      const prevConfigToken = tokensSnapshot[prevConfigId];
+      const resetTimestamp = Date.now() - 5000;
 
-        for (const item of logsToDelete) {
-          const strId = String(item.id);
-          if (!strId.startsWith('temp_') && savedTokens[strId]) {
-            await postToBackend({
+      appState = {
+        planGB: 10,
+        resetDay: 1,
+        resetAt: resetTimestamp,
+        configId: prevConfigId,
+        tokens: prevConfigToken ? { [prevConfigId]: prevConfigToken } : {},
+        presets: DEFAULT_PRESETS.map((p) => ({ ...p })),
+        logs: []
+      };
+
+      const planEl = document.getElementById('planInput');
+      const resetEl = document.getElementById('resetDayInput');
+      if (planEl) planEl.value = 10;
+      if (resetEl) resetEl.value = 1;
+
+      saveState();
+      renderAll();
+      showToast('모든 기록과 설정이 깨끗하게 초기화되었습니다.');
+
+      pendingWrites++;
+      setSyncState('syncing');
+      try {
+        for (const item of logsSnapshot) {
+          const tok = tokensSnapshot[item.id];
+          if (tok && !String(item.id).startsWith('tmp_')) {
+            await postToSheet({
               action: 'delete',
               tab: TAB_LOGS,
-              id: strId,
-              token: savedTokens[strId]
+              id: item.id,
+              token: tok
             });
           }
         }
-        await postToBackend({
-          action: 'add',
-          tab: TAB_CONFIG,
-          data: { planGB: 10, resetDay: 1 }
-        });
+        await syncConfigToSheet();
+        setSyncState('ok');
+      } catch (e) {
+        setSyncState('warn');
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1);
       }
     }
 
-    /* 월별 말일(28·29·30·31일) 차이를 자동 보정한 날짜 객체 반환 */
-    function getClampedDate(year, month, targetDay) {
-      const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
-      const safeDay = Math.min(targetDay, lastDayOfMonth);
-      return new Date(year, month, safeDay);
-    }
-
-    /* 현재 주기 경과 일수 및 다음 초기화일 계산 */
+    /* 월별 말일(28·29·30·31일) 자동 보정 및 남은 일수 계산 */
     function getCycleStats() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const y = today.getFullYear();
       const m = today.getMonth();
+      const d = today.getDate();
 
-      const thisMonthReset = getClampedDate(y, m, appState.resetDay);
+      const lastDayCurrentMonth = new Date(y, m + 1, 0).getDate();
+      const currentCycleDay = Math.min(appState.resetDay, lastDayCurrentMonth);
+
       let cycleStart, nextReset;
-
-      if (today >= thisMonthReset) {
-        cycleStart = thisMonthReset;
-        nextReset = getClampedDate(y, m + 1, appState.resetDay);
+      if (d >= currentCycleDay) {
+        cycleStart = new Date(y, m, currentCycleDay);
+        const lastDayNextMonth = new Date(y, m + 2, 0).getDate();
+        nextReset = new Date(y, m + 1, Math.min(appState.resetDay, lastDayNextMonth));
       } else {
-        cycleStart = getClampedDate(y, m - 1, appState.resetDay);
-        nextReset = thisMonthReset;
+        const lastDayPrevMonth = new Date(y, m, 0).getDate();
+        cycleStart = new Date(y, m - 1, Math.min(appState.resetDay, lastDayPrevMonth));
+        nextReset = new Date(y, m, currentCycleDay);
       }
 
-      const dayMs = 1000 * 60 * 60 * 24;
-      const elapsedDays = Math.max(1, Math.floor((today - cycleStart) / dayMs) + 1);
-      const remainingDays = Math.max(1, Math.ceil((nextReset - today) / dayMs));
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const elapsedDays = Math.max(1, Math.floor((today - cycleStart) / msPerDay) + 1);
+      const remainingDays = Math.max(1, Math.ceil((nextReset - today) / msPerDay));
       const nextResetStr = `${nextReset.getMonth() + 1}/${nextReset.getDate()}`;
 
       return { today, elapsedDays, remainingDays, nextResetStr };
     }
 
-    /* 전체 3페이지 화면 UI 렌더링 */
+    /* 전체 UI 렌더링 (통신사 표준 1GB = 1,000MB 적용) */
     function renderAll() {
       const { today, elapsedDays, remainingDays, nextResetStr } = getCycleStats();
-      const totalUsedMB = appState.logs.reduce((sum, item) => sum + (Number(item.amountMB) || 0), 0);
-      const totalUsedGB = totalUsedMB / 1024;
+
+      const totalUsedMB = appState.logs.reduce((sum, item) => sum + item.amountMB, 0);
+      const totalUsedGB = totalUsedMB / 1000;
       const remainGB = Math.max(0, appState.planGB - totalUsedGB);
-      const remainMB = remainGB * 1024;
+      const remainMB = remainGB * 1000;
       const remainPct = Math.min(100, Math.max(0, (remainGB / appState.planGB) * 100));
 
-      /* 1페이지: 홈 진단 대시보드 */
-      document.getElementById('cycleText').textContent = `다음 초기화 ${nextResetStr} (${remainingDays}일 남음)`;
-      document.getElementById('remainBig').textContent = `${remainGB.toFixed(2)} GB`;
-      document.getElementById('remainSub').textContent = `월 기본 ${appState.planGB.toFixed(1)} GB 중 ${totalUsedGB.toFixed(2)} GB 사용`;
+      /* 1페이지: 홈 진단 */
+      const cycleEl = document.getElementById('cycleText');
+      const remainBigEl = document.getElementById('remainBig');
+      const remainSubEl = document.getElementById('remainSub');
+      const barEl = document.getElementById('progressBar');
+      const dailyLimitEl = document.getElementById('dailyLimitVal');
+      const burnRateEl = document.getElementById('burnRateDesc');
+      const badgeEl = document.getElementById('statusBadge');
+      const depEl = document.getElementById('depletionVal');
+      const adviceEl = document.getElementById('adviceBox');
 
-      const bar = document.getElementById('progressBar');
-      bar.style.width = `${remainPct}%`;
+      if (cycleEl) cycleEl.textContent = `다음 초기화(${nextResetStr})까지 ${remainingDays}일 남음`;
+      if (remainBigEl) remainBigEl.textContent = `${remainGB.toFixed(2)} GB`;
+      if (remainSubEl) remainSubEl.textContent = `월 기본 ${appState.planGB.toFixed(1)} GB 중 ${totalUsedGB.toFixed(2)} GB 사용`;
+      if (barEl) barEl.style.width = `${remainPct}%`;
 
       const dailyLimitMB = remainMB / remainingDays;
       const dailyBurnMB = totalUsedMB / elapsedDays;
 
-      document.getElementById('dailyLimitVal').textContent =
-        dailyLimitMB >= 1024 ? `${(dailyLimitMB / 1024).toFixed(2)} GB` : `${Math.round(dailyLimitMB)} MB`;
-      document.getElementById('burnRateDesc').textContent = `일평균 ${Math.round(dailyBurnMB)} MB 소모`;
+      if (dailyLimitEl) {
+        dailyLimitEl.textContent =
+          dailyLimitMB >= 1000 ? `${(dailyLimitMB / 1000).toFixed(2)} GB` : `${Math.round(dailyLimitMB)} MB`;
+      }
+      if (burnRateEl) burnRateEl.textContent = `일평균 ${Math.round(dailyBurnMB)} MB 소모`;
 
-      const badge = document.getElementById('statusBadge');
-      const depVal = document.getElementById('depletionVal');
-      const advice = document.getElementById('adviceBox');
-
-      if (remainGB <= 0) {
-        badge.className = 'badge danger';
-        badge.textContent = '데이터 소진';
-        bar.style.backgroundColor = '#ef4444';
-        depVal.textContent = '소진 완료';
-        depVal.style.color = '#b91c1c';
-        advice.textContent = '기본 제공량을 모두 소진했습니다. 와이파이 연결을 우선 사용하고 영상 화질을 낮추세요.';
-      } else if (dailyBurnMB > 0) {
-        const daysLeft = Math.floor(remainMB / dailyBurnMB);
-        if (daysLeft < remainingDays) {
-          const outDate = new Date(today);
-          outDate.setDate(today.getDate() + daysLeft);
-          badge.className = 'badge danger';
-          badge.textContent = '과소비 위험';
-          bar.style.backgroundColor = '#ef4444';
-          depVal.textContent = `${outDate.getMonth() + 1}/${outDate.getDate()} (D-${daysLeft})`;
-          depVal.style.color = '#b91c1c';
-          const reduceMB = Math.max(1, Math.round(dailyBurnMB - dailyLimitMB));
-          advice.textContent = `현재 속도면 초기화일보다 ${remainingDays - daysLeft}일 일찍 데이터가 끊깁니다. 하루 평균 ${reduceMB}MB씩 줄여야 합니다.`;
-        } else if (dailyBurnMB > dailyLimitMB * 0.85) {
-          badge.className = 'badge warn';
-          badge.textContent = '주의 필요';
-          bar.style.backgroundColor = '#f59e0b';
-          depVal.textContent = '월말 아슬아슬';
-          depVal.style.color = '#b45309';
-          advice.textContent = `권장 한도에 근접한 페이스입니다. 오늘 남은 한도(${Math.round(dailyLimitMB)}MB) 이내로 유지하세요.`;
+      if (badgeEl && barEl && depEl && adviceEl) {
+        if (remainGB <= 0) {
+          badgeEl.className = 'badge danger';
+          badgeEl.textContent = '데이터 소진됨';
+          barEl.style.backgroundColor = '#ef4444';
+          depEl.textContent = '소진 완료 (QoS)';
+          depEl.style.color = '#b91c1c';
+          adviceEl.textContent = '월 기본 제공량을 모두 소진했습니다. 와이파이를 우선 연결하고 영상 화질을 낮춰 주세요.';
+        } else if (dailyBurnMB > 0) {
+          const daysLeft = Math.floor(remainMB / dailyBurnMB);
+          if (daysLeft < remainingDays) {
+            const outDate = new Date(today);
+            outDate.setDate(today.getDate() + daysLeft);
+            badgeEl.className = 'badge danger';
+            badgeEl.textContent = '과소비 위험';
+            barEl.style.backgroundColor = '#ef4444';
+            depEl.textContent = `${outDate.getMonth() + 1}/${outDate.getDate()} (D-${daysLeft})`;
+            depEl.style.color = '#b91c1c';
+            const reduceMB = Math.max(1, Math.round(dailyBurnMB - dailyLimitMB));
+            adviceEl.textContent = `현재 페이스면 초기화일(${nextResetStr})보다 ${remainingDays - daysLeft}일 먼저 데이터가 끊깁니다. 하루 평균 ${reduceMB}MB씩 줄여야 합니다.`;
+          } else if (dailyBurnMB > dailyLimitMB * 0.85) {
+            badgeEl.className = 'badge warn';
+            badgeEl.textContent = '주의 필요';
+            barEl.style.backgroundColor = '#f59e0b';
+            depEl.textContent = '월말 아슬아슬';
+            depEl.style.color = '#b45309';
+            adviceEl.textContent = `권장 한도에 근접한 속도입니다. 오늘 남은 한도(${Math.round(dailyLimitMB)}MB) 이내로 사용해 보세요.`;
+          } else {
+            badgeEl.className = 'badge safe';
+            badgeEl.textContent = '안정 페이스';
+            barEl.style.backgroundColor = '#22c55e';
+            depEl.textContent = '월말까지 여유';
+            depEl.style.color = '#15803d';
+            adviceEl.textContent = `안정적으로 페이스를 조절하고 있습니다. 하루 ${Math.round(dailyLimitMB)}MB씩 사용해도 초기화일까지 충분합니다.`;
+          }
         } else {
-          badge.className = 'badge safe';
-          badge.textContent = '안정 페이스';
-          bar.style.backgroundColor = '#22c55e';
-          depVal.textContent = '월말까지 여유';
-          depVal.style.color = '#15803d';
-          advice.textContent = `아주 안정적으로 관리 중입니다. 하루 ${Math.round(dailyLimitMB)}MB씩 사용해도 초기화일(${nextResetStr})까지 충분합니다.`;
+          badgeEl.className = 'badge safe';
+          badgeEl.textContent = '안정 페이스';
+          barEl.style.backgroundColor = '#22c55e';
+          depEl.textContent = '기록 대기 중';
+          depEl.style.color = '#0f172a';
+          adviceEl.textContent = '상단 [사용 기록] 탭에서 오늘 사용한 데이터를 입력하면 소진 예상일을 계산해 드립니다.';
         }
-      } else {
-        badge.className = 'badge safe';
-        badge.textContent = '안정 페이스';
-        bar.style.backgroundColor = '#22c55e';
-        depVal.textContent = '기록 대기 중';
-        depVal.style.color = '#0f172a';
-        advice.textContent = '상단 [사용 기록] 탭에서 오늘 사용한 데이터를 입력하면 소진 예상일을 계산해 드립니다.';
       }
 
-      /* 2페이지: 누적 사용 내역 리스트 */
-      document.getElementById('logCountBadge').textContent = `총 ${appState.logs.length}건`;
-      const logList = document.getElementById('logList');
-      if (appState.logs.length === 0) {
-        logList.innerHTML =
-          '<li style="text-align:center; color:#94a3b8; font-size:0.82rem; padding:18px 0;">아직 기록된 사용 내역이 없습니다.</li>';
-      } else {
-        logList.innerHTML = appState.logs
-          .map(
-            (item) => `
-          <li class="log-item">
-            <div>
-              <div class="log-cat">${item.category}</div>
-              <div class="log-time">${item.timeStr}</div>
-            </div>
-            <div>
-              <strong>${item.amountMB} MB</strong>
-              <button type="button" class="del-btn" onclick="deleteLog('${item.id}')" title="삭제">✕</button>
-            </div>
-          </li>
-        `
-          )
-          .join('');
+      /* 2페이지: 원터치 프리셋 및 누적 내역 */
+      renderPresets();
+
+      const countBadge = document.getElementById('logCountBadge');
+      const listEl = document.getElementById('logList');
+      if (countBadge) countBadge.textContent = `총 ${appState.logs.length}건`;
+
+      if (listEl) {
+        if (appState.logs.length === 0) {
+          listEl.innerHTML =
+            '<li style="text-align:center; color:#94a3b8; font-size:0.82rem; padding:18px 0;">아직 기록된 사용 내역이 없습니다.</li>';
+        } else {
+          listEl.innerHTML = appState.logs
+            .map((item) => {
+              const titleText = item.note ? `${item.note} (${item.category})` : item.category;
+              const safeTitle = String(titleText).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+              return `
+                <li class="log-item">
+                  <div>
+                    <div class="log-cat">${safeTitle}</div>
+                    <div class="log-time">${item.timeStr}</div>
+                  </div>
+                  <div>
+                    <strong>${item.amountMB} MB</strong>
+                    <button type="button" class="del-btn" onclick="deleteLog('${item.id}')" title="삭제">✕</button>
+                  </div>
+                </li>
+              `;
+            })
+            .join('');
+        }
       }
 
-      /* 3페이지: 용도별 소비 패턴 차트 렌더링 */
-      const chartContainer = document.getElementById('chartContainer');
-      const culpritBox = document.getElementById('culpritBox');
+      /* 3페이지: 용도별 점유율 분석 */
+      const culpritEl = document.getElementById('culpritBox');
+      const chartEl = document.getElementById('chartContainer');
+      if (culpritEl && chartEl) {
+        if (totalUsedMB === 0) {
+          culpritEl.textContent = '사용 내역을 1건 이상 입력하면 용도별 비율 그래프와 주원인을 분석해 드립니다.';
+          chartEl.innerHTML = '';
+        } else {
+          const stats = CATEGORIES.map((cat) => {
+            const sum = appState.logs
+              .filter((l) => l.category === cat)
+              .reduce((acc, cur) => acc + cur.amountMB, 0);
+            return { cat, sum, pct: Math.round((sum / totalUsedMB) * 100) };
+          }).sort((a, b) => b.sum - a.sum);
 
-      if (totalUsedMB === 0) {
-        culpritBox.textContent = '사용 내역을 1건 이상 입력하면 용도별 비율 그래프와 주원인을 분석해 드립니다.';
-        chartContainer.innerHTML = '';
-        return;
+          const top = stats[0];
+          culpritEl.textContent = `🚨 데이터 소모 1위는 [${top.cat}]로, 전체 사용량의 ${top.pct}%(${Math.round(top.sum)}MB)를 차지합니다.`;
+
+          chartEl.innerHTML = stats
+            .map(
+              (s, idx) => `
+              <div class="chart-row">
+                <div class="chart-label-row">
+                  <span>${s.cat}</span>
+                  <span>${Math.round(s.sum)} MB (${s.pct}%)</span>
+                </div>
+                <div class="chart-track">
+                  <div class="chart-fill ${idx === 0 && s.sum > 0 ? 'top' : ''}" style="width: ${s.pct}%;"></div>
+                </div>
+              </div>
+            `
+            )
+            .join('');
+        }
       }
-
-      const totalsByCat = CATEGORIES.map((cat) => {
-        const sum = appState.logs
-          .filter((l) => l.category === cat)
-          .reduce((acc, cur) => acc + (Number(cur.amountMB) || 0), 0);
-        return { cat, sum, pct: Math.round((sum / totalUsedMB) * 100) };
-      }).sort((a, b) => b.sum - a.sum);
-
-      const top = totalsByCat[0];
-      culpritBox.textContent = `🚨 데이터 소모 1위는 [${top.cat}]로, 전체 사용량의 ${top.pct}%(${Math.round(top.sum)}MB)를 차지합니다.`;
-
-      chartContainer.innerHTML = totalsByCat
-        .map(
-          (item, idx) => `
-        <div class="chart-row">
-          <div class="chart-label-row">
-            <span>${item.cat}</span>
-            <span>${Math.round(item.sum)} MB (${item.pct}%)</span>
-          </div>
-          <div class="chart-track">
-            <div class="chart-fill ${idx === 0 && item.sum > 0 ? 'top' : ''}" style="width: ${item.pct}%;"></div>
-          </div>
-        </div>
-      `
-        )
-        .join('');
     }
 
-    /* 페이지 초기화 실행 */
+    /* 앱 초기화 실행 */
     function initApp() {
       loadState();
       bindNavigation();
@@ -1280,10 +1660,11 @@
     }
 
     if (document.readyState === 'loading') {
-      window.addEventListener('DOMContentLoaded', initApp);
+      document.addEventListener('DOMContentLoaded', initApp);
     } else {
       initApp();
     }
   </script>
 </body>
 </html>
+```
